@@ -19,5 +19,5 @@ size, head = os.path.getsize(dst), open(dst, 'rb').read(4)
 print(f'size: {size/1e6:.1f} MB, first bytes: {head!r}')      # expect ~66.7 MB, b'PK\x03\x04'
 assert size > 10_000_000 and head[:1] != b'<', 'not a valid model file'
 
-from dp.phonemizer import Phonemizer   # needs deep-phonemizer's torch.load patched (see notebook)
-print('loaded OK; "bhumi" ->', Phonemizer.from_checkpoint(dst)('bhumi', lang='en_us'))
+# Note: don't import `dp` here. deep-phonemizer is installed and patched (torch.load weights_only)
+# by the config + generate-clips cell that runs next; that cell verifies the model really loads.
