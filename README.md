@@ -4,28 +4,31 @@ Train a custom [openWakeWord](https://github.com/dscripka/openWakeWord) wake wor
 
 Colab now runs **Python 3.13**. The dependency chain behind the stock notebooks breaks on it in four places, all documented below with the cell to paste in.
 
-## TL;DR
+## TL;DR (use the working notebook)
 
-1. Open the community notebook (starting point): <https://colab.research.google.com/github/pafernanr/openwakeword-colab-2026/blob/main/train_wakeword.ipynb> — or this repo's copy, `train_wakeword.ipynb`, if present.
-2. **Runtime → Change runtime type → T4 GPU** *before* you start (otherwise training takes hours, and a pre-flight check fails).
-3. In cell 0 set your phrase(s) and model name, e.g.
+[`train_wakeword.ipynb`](train_wakeword.ipynb) is the notebook **as it actually ran**: all fixes below are already applied to its cells, and the saved outputs show a successful run. Open it in Colab: <https://colab.research.google.com/github/balajidnz/Train-wakeword/blob/main/train_wakeword.ipynb>
+
+1. **Runtime → Change runtime type → T4 GPU** *before* you start. Without a GPU, training takes hours and the pre-flight check fails. Changing the runtime later resets the session.
+2. In the config cell, set your phrase(s) and model name, for example:
    ```python
    TARGET_PHRASE = ['hello bhumi', 'hello boo mee', 'hello boomi']
    MODEL_NAME    = 'hello_bhumi'
    ```
-   Give several phonetic spellings: the TTS voices read them differently, and it teaches the model the real sound of the word. Avoid loose variants of common words (more false triggers).
-4. Replace/insert cells using the files in [`patches/`](patches/), in this order:
+   Give several phonetic spellings: the TTS voices read a made-up word differently, and it teaches the model the real sound. Avoid loose variants of common words (more false triggers).
+3. Run all cells in order. Expect roughly 75-90 minutes on a T4. Download the `.onnx` / `.tflite` at the end, before the session ends.
+
+### Applying the fixes to a different notebook
+
+If you start from the upstream notebook instead, add these cells (files in [`patches/`](patches/)):
 
 | Where | File | Fixes |
 |---|---|---|
-| Replace the install cell (1) | [`03_install_cell_without_piper_phonemize.py`](patches/03_install_cell_without_piper_phonemize.py) | Issue 1 |
-| New cell after cell 2 | [`00_after_install_stub_piper_train_and_onnx_voice.py`](patches/00_after_install_stub_piper_train_and_onnx_voice.py) | Issues 2, 3, 4 |
-| Replace the pre-flight cell (3) | [`02_preflight_cell.py`](patches/02_preflight_cell.py) | Issue 1 (stale check) + GPU check |
-| New cell before cell 6 | [`01_before_generate_clips_phonemizer_model.py`](patches/01_before_generate_clips_phonemizer_model.py) | Issue 5 |
+| Replace the install cell | [`03_install_cell_without_piper_phonemize.py`](patches/03_install_cell_without_piper_phonemize.py) | Issue 1 |
+| New cell after the clone/voices cell | [`00_after_install_stub_piper_train_and_onnx_voice.py`](patches/00_after_install_stub_piper_train_and_onnx_voice.py) | Issues 2, 3, 4 |
+| Replace the pre-flight cell | [`02_preflight_cell.py`](patches/02_preflight_cell.py) | Issue 1 (stale check) + GPU check |
+| New cell before the config + generate-clips cell | [`01_before_generate_clips_phonemizer_model.py`](patches/01_before_generate_clips_phonemizer_model.py) | Issue 5 |
 
-5. Run everything. Expect roughly 75–90 minutes on a T4. Download the `.onnx` (and `.tflite`) at the end, before the session ends.
-
-> **Honesty note:** these patches were written from the fixes applied during one successful run (Dec 2026). They were saved as separate files afterwards and not re-run from scratch as files. If a cell misbehaves, open an issue with the traceback.
+> **Note:** the patch files were written from the fixes applied during one successful run (Dec 2026) and saved separately afterwards. The notebook is the tested artifact; the patch files were not re-run from scratch. If a cell misbehaves, open an issue with the traceback.
 
 ## Issues we hit, and why
 
@@ -49,6 +52,12 @@ Words not in the CMU dictionary (like "bhumi") go through DeepPhonemizer. openWa
 - `CUDAExecutionProvider is not available` for onnxruntime during clip generation: the voice model runs on CPU. It still finishes; `pip install onnxruntime-gpu` + restart if you want it faster.
 - `enable_nested_tensor` warning from `dp/model/model.py`: harmless.
 - Newer PyTorch needs `weights_only=False` when loading the DeepPhonemizer checkpoint (the notebook patches this with `sed`).
+
+## Repo contents
+
+- `train_wakeword.ipynb`: working Colab notebook (derived from pafernanr's, MIT; see credits)
+- `patches/`: the fixes as standalone cells
+- `models/`: trained `hello_bhumi` model, `.onnx` and `.tflite`
 
 ## Using the model
 
