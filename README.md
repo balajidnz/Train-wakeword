@@ -1,6 +1,6 @@
 # Train-wakeword
 
-Train a custom [openWakeWord](https://github.com/dscripka/openWakeWord) wake word on **Google Colab in December 2026**, when the official notebook no longer runs. This repo collects the fixes that got a working model out the other end ("hello bhumi" → `models/hello_bhumi.onnx` / `.tflite`).
+Train a custom [openWakeWord](https://github.com/dscripka/openWakeWord) wake word on **Google Colab in December 2026**, when the official notebook no longer runs. This repo collects the fixes that got a working model out the other end ("hello bhumi" → `models/hello_bhumi.onnx`).
 
 Colab now runs **Python 3.13**. The dependency chain behind the stock notebooks breaks on it in four places, all documented below with the cell to paste in.
 
@@ -47,6 +47,13 @@ If you start from the upstream notebook instead, add these cells (files in [`pat
 ### 5. `_pickle.UnpicklingError: invalid load key, '<'` on negative-clip generation
 Words not in the CMU dictionary (like "bhumi") go through DeepPhonemizer. openWakeWord downloads `en_us_cmudict_forward.pt` from `public-asai-dl-models.s3.eu-central-1.amazonaws.com`, which now returns **HTTP 403**, and saves the HTML error page as the model file (hence `'<'`). Fix: delete that file and fetch the same checkpoint from a Hugging Face mirror (`mostafaashahin/Phone-aid`, Space, `models/d_phonemizer/en_us_cmudict_forward.pt`, ~66.7 MB). Verify it starts with `PK` and loads; "bhumi" should phonemize as `B UW M IY`. You can't verify provenance beyond that, so compare against the original release if that matters to you.
 
+### 6. The model fires on a lone "hello" (false positives on part of the phrase)
+The first model scored **0.80-1.00 on just "hello"**, as high as the real phrase, because nothing in training taught it that "hello" alone is wrong. `custom_negative_phrases` in the config cell fixes this, but it is easy to get wrong:
+- the list is used **as written**, one entry = one spoken clip, so a single `'hello'` is ~1 clip out of ~2000 and changes nothing. Repeat the phrases (`* 40`) so they are a visible share of the negatives;
+- clip generation is **skipped if the clip folders already exist**, so after changing the list delete `negative_train`, `negative_test` and the `.npy` feature files (or start a fresh session), otherwise the old negatives are reused.
+
+Measured after retraining with the notebook's default list: lone "hello" 0.13-0.15, lone "bhumi" 0.08, the real phrase 0.41-1.00 (about 1 in 5 attempts from far away or spoken softly still missed at 0.13-0.25). The shipped model is this retrained one.
+
 ### Smaller notes
 - No GPU: `CUDA: False` → training is on CPU and very slow. Choose the T4 runtime *first*; changing it resets the session.
 - `CUDAExecutionProvider is not available` for onnxruntime during clip generation: the voice model runs on CPU. It still finishes; `pip install onnxruntime-gpu` + restart if you want it faster.
@@ -57,7 +64,7 @@ Words not in the CMU dictionary (like "bhumi") go through DeepPhonemizer. openWa
 
 - `train_wakeword.ipynb`: working Colab notebook (derived from pafernanr's, MIT; see credits)
 - `patches/`: the fixes as standalone cells
-- `models/`: trained `hello_bhumi` model, `.onnx` and `.tflite`
+- `models/`: trained `hello_bhumi.onnx` (the retrained one with the negative phrases; the earlier `.tflite` was from the first run and was removed. Export a new one from the notebook's last cell if you need TFLite)
 
 ## Using the model
 
